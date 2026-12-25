@@ -115,40 +115,101 @@ function letter(i) {
   say([L, W], rate());
 }
 
-/* tracing: a pale letter to paint over; passes once most of it is covered and the finger stayed near it */
-async function trace(i) {
-  hush(); const l = LETTERS[i], box = card.firstElementChild;
-  box.innerHTML = `<div class="bar"><button class="round" id="back" aria-label="Back to the picture">${icon('back')}</button><span id="cs">${stars(i)}</span><button class="round" id="hearT" aria-label="Hear the letter">${SPEAKER}</button></div><p id="traceMsg" role="status">Paint over the letter with your finger</p><div class="pad"><canvas width="600" height="600" aria-label="Tracing pad for ${l.k}"></canvas></div><div class="acts"><button class="btn alt" id="wipe">Start again</button><button class="btn" id="go" ${i < LETTERS.length - 1 ? '' : 'hidden'}>Next letter</button></div>`;
+/* tracing: follow each stroke from its numbered start dot, along the arrows, in writing order */
+const smooth = f => { // flat x,y list -> evenly spaced points, rounded between sharp corners
+  const p = []; for (let i = 0; i < f.length; i += 2) p.push([f[i], f[i + 1]]);
+  if (p.length < 2) return p;
+  const corner = i => { if (i <= 0 || i >= p.length - 1) return true; const [a, b, c] = [p[i - 1], p[i], p[i + 1]], u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]]; return (u[0] * v[0] + u[1] * v[1]) / (Math.hypot(...u) * Math.hypot(...v)) < .35; };
+  const fine = [p[0]];
+  for (let i = 0; i < p.length - 1; i++) {
+    const a = p[i], b = p[i + 1], ta = corner(i) ? [0, 1].map(k => b[k] - a[k]) : [0, 1].map(k => (b[k] - p[i - 1][k]) / 2), tb = corner(i + 1) ? [0, 1].map(k => b[k] - a[k]) : [0, 1].map(k => (p[i + 2][k] - a[k]) / 2);
+    for (let s = 1; s <= 12; s++) { const t = s / 12, t2 = t * t, t3 = t2 * t; fine.push([0, 1].map(k => (2 * t3 - 3 * t2 + 1) * a[k] + (t3 - 2 * t2 + t) * ta[k] + (3 * t2 - 2 * t3) * b[k] + (t3 - t2) * tb[k])); }
+  }
+  const out = [fine[0]]; let need = 8;
+  for (let i = 1; i < fine.length; i++) { let a = fine[i - 1], d = Math.hypot(fine[i][0] - a[0], fine[i][1] - a[1]); while (d >= need) { const t = need / d; a = [a[0] + (fine[i][0] - a[0]) * t, a[1] + (fine[i][1] - a[1]) * t]; out.push(a); d -= need; need = 8; } need -= d; }
+  out.push(fine[fine.length - 1]); return out;
+};
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+function trace(i) {
+  hush(); const l = LETTERS[i], box = card.firstElementChild, G = STROKES[l.k];
+  box.innerHTML = `<div class="bar"><button class="round" id="back" aria-label="Back to the picture">${icon('back')}</button><span id="cs">${stars(i)}</span><button class="round" id="hearT" aria-label="Hear the letter">${SPEAKER}</button></div><p id="traceMsg" role="status"></p><div class="pad"><canvas width="800" height="800" aria-label="Tracing pad for ${l.k}, ${G.s.length} strokes"></canvas></div><div class="acts"><button class="btn alt" id="show">Show me</button><button class="btn alt" id="wipe">Start again</button><button class="btn" id="go" ${i < LETTERS.length - 1 ? '' : 'hidden'}>Next letter</button></div>`;
   $('#back').onclick = () => letter(i); $('#hearT').onclick = () => say([{ i }]); $('#go').onclick = () => go('letter-' + (i + 2));
-  const cv = $('canvas', box), g = cv.getContext('2d'), S = 600, R = 27;
-  const FONT = '"Baloo Tamma 2","Noto Sans Kannada","Kannada Sangam MN",Tunga,"Nirmala UI",sans-serif';
-  try { await Promise.race([document.fonts.load(`600 100px "Baloo Tamma 2"`, l.k), new Promise(r => setTimeout(r, 1500))]); } catch {}
-  if (!cv.isConnected) return;
-  const mk = () => Object.assign(document.createElement('canvas'), { width: S, height: S }).getContext('2d', { willReadFrequently: true });
-  const ghost = mk(), ink = mk();
-  g.font = `600 300px ${FONT}`; let m = g.measureText(l.k);
-  const w = m.actualBoundingBoxLeft + m.actualBoundingBoxRight, h = m.actualBoundingBoxAscent + m.actualBoundingBoxDescent, size = 300 * Math.min(470 / w, 430 / h);
-  ghost.font = `600 ${size}px ${FONT}`; m = ghost.measureText(l.k); ghost.fillStyle = '#ddd0c4';
-  ghost.fillText(l.k, (S - m.actualBoundingBoxRight + m.actualBoundingBoxLeft) / 2, (S + m.actualBoundingBoxAscent - m.actualBoundingBoxDescent) / 2);
-  const gd = ghost.getImageData(0, 0, S, S).data, on = (x, y) => x >= 0 && y >= 0 && x < S && y < S && gd[((y | 0) * S + (x | 0)) * 4 + 3] > 99;
-  const dots = []; for (let y = 0; y < S; y += 6) for (let x = 0; x < S; x += 6) if (on(x, y)) dots.push([x, y]);
-  const near = (x, y) => [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R], [19, 19], [-19, 19], [19, -19], [-19, -19]].some(([a, b]) => on(x + a, y + b));
-  ink.lineWidth = R * 2; ink.lineCap = ink.lineJoin = 'round'; ink.strokeStyle = l.color;
-  let last = null, steps = 0, good = 0, won = false;
-  const paint = () => { g.clearRect(0, 0, S, S); g.drawImage(ghost.canvas, 0, 0); g.globalAlpha = .82; g.drawImage(ink.canvas, 0, 0); g.globalAlpha = 1; };
-  const wipe = () => { ink.clearRect(0, 0, S, S); steps = good = 0; won = false; $('#traceMsg').textContent = 'Paint over the letter with your finger'; paint(); };
-  const at = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height]; };
-  const draw = p => { const [x0, y0] = last || p, d = Math.hypot(p[0] - x0, p[1] - y0), n = Math.max(1, d / 10 | 0); for (let s = 1; s <= n; s++) { steps++; if (near(x0 + (p[0] - x0) * s / n, y0 + (p[1] - y0) * s / n)) good++; } ink.beginPath(); ink.moveTo(x0, y0); ink.lineTo(p[0], p[1] + .01); ink.stroke(); last = p; paint(); };
-  cv.onpointerdown = e => { cv.setPointerCapture(e.pointerId); last = null; draw(at(e)); };
-  cv.onpointermove = e => { if (last) (e.getCoalescedEvents?.() || []).concat(e).forEach(x => draw(at(x))); };
-  cv.onpointerup = cv.onpointercancel = () => {
-    if (!last) return; last = null; if (won) return;
-    const d = ink.getImageData(0, 0, S, S).data, cover = dots.filter(([x, y]) => d[(y * S + x) * 4 + 3] > 99).length / dots.length;
-    if (cover < .86) $('#traceMsg').textContent = cover > .5 ? 'Nearly there. Fill the grey bits!' : 'Good start. Keep going!';
-    else if (good / steps < .7) $('#traceMsg').textContent = 'Stay on the grey letter. Start again?';
-    else { won = true; $('#traceMsg').textContent = 'You wrote it! ★'; earn(i, 't'); $('#cs').innerHTML = stars(i); confetti(); say([{ i }]); }
+  const cv = $('canvas', box), g = cv.getContext('2d'), S = 800, M = 95, NEAR = 68, START = 80;   // finger tolerance, in canvas pixels
+  const [x0, y0, x1, y1] = G.box, k = Math.min((S - 2 * M) / (x1 - x0), (S - 2 * M) / (y1 - y0)), ox = (S - (x0 + x1) * k) / 2, oy = (S - (y0 + y1) * k) / 2;
+  const shape = new Path2D(), lines = G.s.map(f => smooth(f.map((v, n) => v * k + (n % 2 ? oy : ox))));
+  shape.addPath(new Path2D(G.d), new DOMMatrix([k, 0, 0, k, ox, oy]));
+  const W = 130 * k, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  let n = 0, at = 0, down = false, last = null, demo = 0, pulse = 0, misses = 0;
+  const tell = t => { if ($('#traceMsg').textContent !== t) $('#traceMsg').textContent = t; };
+  const isDot = s => lines[s].length === 1;
+  const prompt = () => tell(n === lines.length ? 'You wrote it! ★' : isDot(n) ? `${n + 1}: Tap the dot` : at ? 'Carry on from the green dot' : `${n + 1}: Start at the green dot and follow the arrows`);
+
+  const run = (pts, upto) => { g.beginPath(); g.moveTo(...pts[0]); for (let j = 1; j <= upto; j++) g.lineTo(...pts[j]); };
+  const fill = (s, upto) => { // colour the letter itself, as far along the stroke as we have come
+    g.save(); g.clip(shape); g.strokeStyle = g.fillStyle = l.color; g.lineWidth = W; g.lineCap = g.lineJoin = 'round';
+    if (isDot(s)) { g.beginPath(); g.arc(...lines[s][0], W * .75, 0, 7); g.fill(); } else if (upto > 0) { run(lines[s], upto); g.stroke(); }
+    g.restore();
   };
-  $('#wipe').onclick = wipe; paint();
+  const badge = ([x, y], t, r, c) => { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = c; g.fill(); g.lineWidth = 5; g.strokeStyle = '#fff'; g.stroke(); g.fillStyle = '#fff'; g.font = `800 ${r * 1.25}px sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(t, x, y + r * .08); };
+  const guide = (s, from) => { // dotted middle line with arrows
+    const p = lines[s]; if (isDot(s)) return;
+    g.strokeStyle = '#3a1020'; g.lineWidth = 6; g.lineCap = 'round'; g.setLineDash([1, 17]); g.beginPath(); g.moveTo(...p[from]); for (let j = from + 1; j < p.length; j++) g.lineTo(...p[j]); g.stroke(); g.setLineDash([]);
+    const head = (j, z) => { const a = p[Math.max(0, j - 2)], b = p[j], q = Math.atan2(b[1] - a[1], b[0] - a[0]); g.save(); g.translate(...b); g.rotate(q); g.beginPath(); g.moveTo(-z, -z); g.lineTo(z * .5, 0); g.lineTo(-z, z); g.lineWidth = 9; g.lineJoin = 'round'; g.stroke(); g.restore(); };
+    const gap = Math.max(9, Math.min(16, (p.length - 1) / 3 | 0)); for (let j = gap; j < p.length - 6; j += gap) if (j > from + 6) head(j, 14);
+    if (p.length - 1 > from + 3) head(p.length - 1, 20);
+  };
+  const paint = (s = n, upto = at, finger) => {
+    g.clearRect(0, 0, S, S); g.fillStyle = '#e6dbd0'; g.fill(shape);
+    for (let j = 0; j < s; j++) fill(j, lines[j].length - 1);
+    if (s >= lines.length) { g.fillStyle = l.color; g.fill(shape); return; }
+    fill(s, upto);
+    for (let j = lines.length - 1; j > s; j--) badge(lines[j][0], j + 1, 19, '#8d7a72');
+    guide(s, upto);
+    if (finger) { g.beginPath(); g.arc(...finger, 34, 0, 7); g.fillStyle = '#ffc21a'; g.fill(); g.lineWidth = 7; g.strokeStyle = '#3a1020'; g.stroke(); }
+    else badge(lines[s][upto], s + 1, 33 + 5 * Math.sin(pulse), '#1b7a3d');
+  };
+  const reset = () => { n = at = misses = 0; prompt(); paint(); };
+  const stop = () => { if (demo) { cancelAnimationFrame(demo); demo = 0; } };
+  const show = () => { // the yellow dot writes the whole letter once
+    stop(); hush(); n = at = 0; tell('Watch how it is written'); let s = 0, j = 0, wait = 24, t0 = 0;
+    const step = t => {
+      if (!cv.isConnected) return;
+      const dt = Math.min(50, t - (t0 || t)); t0 = t;
+      if (wait > 0) wait -= dt / 16; else { j += dt / 16 * 1.15; if (j >= lines[s].length - 1) { s++; j = 0; wait = 22; } }
+      if (s >= lines.length) { demo = 0; paint(s); setTimeout(() => { if (cv.isConnected && !demo && !n && !at && !down) { prompt(); paint(); } }, 700); return; }
+      paint(s, j | 0, lines[s][j | 0]); demo = requestAnimationFrame(step);
+    };
+    demo = requestAnimationFrame(step);
+  };
+  const finish = () => {
+    n++; at = 0; down = false; misses = 0;
+    if (n < lines.length) { prompt(); paint(); return; }
+    paint(); prompt(); earn(i, 't'); $('#cs').innerHTML = stars(i); confetti(); say([{ i }]);
+  };
+  const move = q => { // only forward steps close to the line count, so order and direction both matter
+    const p = lines[n]; let best = -1, d = NEAR;
+    for (let j = at; j <= Math.min(p.length - 1, at + 9); j++) { const e = dist(p[j], q); if (e < d) { d = e; best = j; } }
+    if (best < 0) { if (dist(p[at], q) > NEAR * 1.5) { misses++; tell('Come back to the green dot'); } return; }
+    if (best > at) { at = best; tell('Follow the arrows'); if (at >= p.length - 4) finish(); }
+  };
+  const spot = e => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) * S / r.width, (e.clientY - r.top) * S / r.height]; };
+  cv.onpointerdown = e => {
+    if (n >= lines.length) return; if (demo) { stop(); n = at = 0; prompt(); }
+    const q = spot(e);
+    if (dist(q, lines[n][at]) > START) { tell(isDot(n) ? 'Tap the green dot' : 'Start at the green dot'); paint(); if (++misses >= 3) { misses = 0; if (!n && !at) show(); } return; }
+    if (isDot(n)) return finish();
+    try { cv.setPointerCapture(e.pointerId); } catch {} down = true; last = q; tell('Follow the arrows'); paint();
+  };
+  cv.onpointermove = e => {
+    if (!down) return;
+    for (const ev of (e.getCoalescedEvents?.() || []).concat(e)) { const q = spot(ev), d = dist(last, q), m = Math.max(1, Math.ceil(d / 12)), from = last; for (let s = 1; s <= m && down; s++) move([from[0] + (q[0] - from[0]) * s / m, from[1] + (q[1] - from[1]) * s / m]); last = q; }
+    paint();
+  };
+  cv.onpointerup = cv.onpointercancel = () => { if (!down) return; down = false; prompt(); paint(); };
+  $('#wipe').onclick = () => { stop(); reset(); }; $('#show').onclick = show;
+  reset(); if (!calm) show();
+  const beat = () => { if (!cv.isConnected) return; if (!calm && !demo && !down && n < lines.length) { pulse += .55; paint(); } setTimeout(beat, 90); }; beat();
 }
 
 /* games use letters already met, topped up with the next few */
@@ -252,5 +313,9 @@ document.addEventListener('click', async e => {
 addEventListener('keydown', e => { if (card.hidden) return; if (e.key === 'Escape') go('learn'); if (e.key === 'ArrowRight') $('#next')?.click(); if (e.key === 'ArrowLeft') $('#prev')?.click(); });
 addEventListener('hashchange', route);
 route();
-if (!embedded && 'serviceWorker' in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!embedded && 'serviceWorker' in navigator && /^http/.test(location.protocol)) {
+  const had = navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && card.hidden && shown === 'learn') location.reload(); });
+  navigator.serviceWorker.register('sw.js').catch(() => {});
+}
 }

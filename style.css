@@ -55,7 +55,7 @@ nav button[aria-current=page]{background:var(--sun);color:var(--ink)}
 .acts{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;padding-bottom:6px}
 #card .btn{background:#ffd84d;color:var(--ink);box-shadow:0 5px 0 #0004}#card .btn.alt{background:#fff}
 .pad{flex:1;display:grid;place-items:center}.pad canvas{width:min(100%,56vh,460px);aspect-ratio:1;background:#fff;border-radius:32px;touch-action:none;box-shadow:0 6px 0 #0003}
-#traceMsg{text-align:center;font-size:21px;font-weight:700;min-height:30px}
+#traceMsg{text-align:center;font-size:20px;line-height:1.3;font-weight:700;min-height:52px;display:grid;place-items:center}
 
 /* play and mix */
 .page{padding-top:calc(20px + env(safe-area-inset-top));padding-bottom:28px}

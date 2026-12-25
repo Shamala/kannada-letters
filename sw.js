@@ -1,12 +1,12 @@
 // Raise VERSION whenever any file changes, so installed apps pick it up.
-const VERSION = 'aane-v1';
-const FILES = ['./', 'index.html', 'style.css', 'letters.js', 'app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
+const VERSION = 'aane-v2';
+const FILES = ['./', 'index.html', 'style.css', 'letters.js', 'strokes.js', 'app.js', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];
 const FONT = 'https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@500;600;700;800&display=swap';
 
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(VERSION);
-    await c.addAll(FILES);
+    await c.addAll(FILES.map(f => new Request(f, { cache: 'reload' })));
     try { // keep the lettering for offline use; the app still works without it
       const css = await fetch(FONT, { mode: 'cors', signal: AbortSignal.timeout(8000) }), text = await css.clone().text();
       await c.put(FONT, css);

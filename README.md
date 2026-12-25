@@ -16,6 +16,10 @@ The app plays your own recording if there is one, then the device's Kannada voic
 
 ## Change it
 - `letters.js`: every letter, word, picture and sound hint
+- `strokes.js`: stroke order, direction and outline for each letter
 - `app.js`: pages, tracing, games, sound
 - `style.css`: the look
 - `sw.js`: offline support. Raise `VERSION` after any change so installed apps update.
+
+## Stroke order
+Tracing follows each letter from a numbered dot along arrows, and only accepts the right order and direction. Most paths are adapted from the MIT-licensed [script-ductus](https://github.com/adhithyan15/coding-adventures) project; ಔ, ಙ, ಛ and ಚ were worked out for this app. Kannada has no single official stroke order, so teachers may differ on a few letters. See `LICENSES.md`.

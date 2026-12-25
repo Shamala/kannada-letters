@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Aane Kannada letters</title>
+<meta name="claude:search" content="A picture-based game for young English speakers learning the Kannada alphabet (aksharamale). Tap any of 49 letters to see a picture, hear it spoken and trace it with a finger, then play listening and matching games or mix consonants with vowel signs. Bright turmeric yellow with lacquered wooden-toy colours and a pull-along elephant.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#ffc21a">
+<meta name="description" content="Learn Kannada letters with pictures, sounds, tracing and games.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Aane">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Tamma+2:wght@500;600;700;800&display=swap" crossorigin>
+</head>
+<body>
+<main id="main"></main>
+<section id="card" hidden aria-label="Letter"></section>
+<nav aria-label="Main">
+  <button data-go="learn"><svg viewBox="0 0 24 24"><path d="M3 4h8v7H3zM13 4h8v7h-8zM3 13h8v7H3zM13 13h8v7h-8z"/></svg>Letters</button>
+  <button data-go="play"><svg viewBox="0 0 24 24"><path d="M6 3l15 9-15 9z"/></svg>Play</button>
+  <button data-go="mix"><svg viewBox="0 0 24 24"><path d="M10 3h4v7h7v4h-7v7h-4v-7H3v-4h7z"/></svg>Mix</button>
+  <button data-go="grownups"><svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 100-10 5 5 0 000 10zm-9 10a9 9 0 0118 0z"/></svg>Grown-ups</button>
+</nav>
+<script src="letters.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

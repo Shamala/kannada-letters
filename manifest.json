@@ -1,0 +1,17 @@
+{
+  "id": "./",
+  "name": "Aane Kannada Letters",
+  "short_name": "Aane",
+  "description": "Learn Kannada letters with pictures, sounds, tracing and games.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffc21a",
+  "theme_color": "#ffc21a",
+  "categories": ["education", "kids"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
